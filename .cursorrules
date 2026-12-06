@@ -1,0 +1,7 @@
+Always read and follow `AI_CONTEXT.md` as the source of truth for domain rules, status enums, payloads, and database tables.
+
+1. Never invent new status enum names, JSON field names, or table columns that contradict `AI_CONTEXT.md` or `infra/db/01_schema.sql`.
+2. Enforce strict `tenant_id` isolation and server-side subscription / 1x-per-month Test SOS checks on backend endpoints—never rely on frontend UI blurring alone.
+3. Format all timestamps as ISO-8601 UTC and all phone numbers as E.164.
+4. Never hardcode secrets, API keys, JWT secrets, or connection strings; read everything from environment variables.
+5. Keep changes small, modular, and strictly scoped to the requested task.
