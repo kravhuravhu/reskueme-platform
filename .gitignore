@@ -1,0 +1,25 @@
+# Secrets & Environment Files
+.env
+.env.*
+!.env.example
+
+# Node.js / React / TypeScript
+node_modules/
+dist/
+build/
+.next/
+coverage/
+
+# Flutter / Dart
+.dart_tool/
+.packages
+**/build/
+*.jks
+*.keystore
+*.p12
+*.mobileprovision
+
+# OS & IDE
+.DS_Store
+Thumbs.db
+.idea/
