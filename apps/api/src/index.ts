@@ -3,18 +3,22 @@ import http from "http";
 import express from "express";
 import cors from "cors";
 import { WebSocketServer } from "ws";
-import { Pool } from "pg";
 import Redis from "ioredis";
+import { pool } from "./db/pool";
+import { incidentsRouter } from "./routes/incidents";
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 const port = Number(process.env.PORT || 3000);
-const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
   lazyConnect: true,
   maxRetriesPerRequest: 2,
+});
+
+redis.on("error", (err) => {
+  console.error("Redis client error:", err.message);
 });
 
 app.get("/health", async (_req, res) => {
@@ -44,6 +48,8 @@ app.get("/health", async (_req, res) => {
   }
 });
 
+app.use("/api/v1/incidents", incidentsRouter);
+
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
 
@@ -56,15 +62,100 @@ wss.on("connection", (socket) => {
     })
   );
 
-  socket.on("message", (raw) => {
+  socket.on("message", async (raw) => {
     try {
       const data = JSON.parse(raw.toString());
       if (data?.event === "location.ping") {
-        // validate payload, persist to incident_locations, and fan out to Call Center
+        const {
+          incidentId,
+          sequenceNum,
+          lat,
+          lng,
+          accuracyMeters,
+          speedMps,
+          headingDegrees,
+          batteryPercent,
+          capturedAt,
+        } = data;
+
+        if (
+          typeof incidentId !== "string" ||
+          typeof lat !== "number" ||
+          typeof lng !== "number"
+        ) {
+          socket.send(
+            JSON.stringify({
+              event: "error",
+              message: "location.ping requires incidentId, lat, and lng",
+            })
+          );
+          return;
+        }
+
+        const seq = typeof sequenceNum === "number" ? sequenceNum : 1;
+        const ts = typeof capturedAt === "string" ? capturedAt : new Date().toISOString();
+
+        await pool.query(
+          `
+          INSERT INTO incident_locations (
+            incident_id,
+            sequence_num,
+            coords,
+            accuracy_meters,
+            speed_mps,
+            heading_degrees,
+            battery_percent,
+            captured_at
+          )
+          VALUES (
+            $1,
+            $2,
+            ST_SetSRID(ST_MakePoint($3, $4), 4326)::geography,
+            $5,
+            $6,
+            $7,
+            $8,
+            $9::timestamptz
+          )
+          `,
+          [
+            incidentId,
+            seq,
+            lng,
+            lat,
+            accuracyMeters ?? null,
+            speedMps ?? null,
+            headingDegrees ?? null,
+            batteryPercent ?? null,
+            ts,
+          ]
+        );
+
+        try {
+          if (redis.status === "wait") await redis.connect();
+          await redis.publish(
+            `incident:${incidentId}:locations`,
+            JSON.stringify({
+              incidentId,
+              sequenceNum: seq,
+              lat,
+              lng,
+              accuracyMeters: accuracyMeters ?? null,
+              speedMps: speedMps ?? null,
+              headingDegrees: headingDegrees ?? null,
+              batteryPercent: batteryPercent ?? null,
+              capturedAt: ts,
+            })
+          );
+        } catch {
+          // Non-fatal if pub/sub publish hiccups while DB point is saved
+        }
+
         socket.send(
           JSON.stringify({
             event: "location.ack",
-            sequence: data.sequence ?? null,
+            incidentId,
+            sequenceNum: seq,
             timestamp: new Date().toISOString(),
           })
         );
