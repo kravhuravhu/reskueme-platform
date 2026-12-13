@@ -1,17 +1,22 @@
+
 import "dotenv/config";
 import http from "http";
 import express from "express";
 import cors from "cors";
 import { WebSocketServer } from "ws";
 import Redis from "ioredis";
+
 import { pool } from "./db/pool";
-import { incidentsRouter } from "./routes/incidents";
+import { createIncidentsRouter } from "./routes/incidents";
+import { startEscalationWatcher } from "./services/escalationWorker";
 
 const app = express();
+
 app.use(cors());
 app.use(express.json());
 
 const port = Number(process.env.PORT || 3000);
+
 const redis = new Redis(process.env.REDIS_URL || "redis://localhost:6379", {
   lazyConnect: true,
   maxRetriesPerRequest: 2,
@@ -21,12 +26,33 @@ redis.on("error", (err) => {
   console.error("Redis client error:", err.message);
 });
 
+// Create HTTP server and WebSocket server before mounting routes
+const server = http.createServer(app);
+
+const wss = new WebSocketServer({
+  server,
+  path: "/ws",
+});
+
+// Redis health monitoring
+redis.on("error", (err) => {
+  console.error("Redis connection issue:", err.message);
+});
+
+// Health check
 app.get("/health", async (_req, res) => {
   try {
-    const dbCheck = await pool.query("SELECT PostGIS_version() AS postgis");
+    const dbCheck = await pool.query(
+      "SELECT PostGIS_version() AS postgis"
+    );
+
     let redisStatus = "disconnected";
+
     try {
-      if (redis.status === "wait") await redis.connect();
+      if (redis.status === "wait") {
+        await redis.connect();
+      }
+
       redisStatus = await redis.ping();
     } catch {
       redisStatus = "unreachable";
@@ -43,16 +69,24 @@ app.get("/health", async (_req, res) => {
     res.status(500).json({
       status: "error",
       timestamp: new Date().toISOString(),
-      message: err instanceof Error ? err.message : "Health check failed",
+      message:
+        err instanceof Error
+          ? err.message
+          : "Health check failed",
     });
   }
 });
 
-app.use("/api/v1/incidents", incidentsRouter);
+// Incident lifecycle routes
+app.use(
+  "/api/v1/incidents",
+  createIncidentsRouter(redis, wss)
+);
 
-const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: "/ws" });
+// Start 25-second escalation watcher
+const escalationWatcher = startEscalationWatcher(wss);
 
+// WebSocket connections
 wss.on("connection", (socket) => {
   socket.send(
     JSON.stringify({
@@ -65,6 +99,7 @@ wss.on("connection", (socket) => {
   socket.on("message", async (raw) => {
     try {
       const data = JSON.parse(raw.toString());
+
       if (data?.event === "location.ping") {
         const {
           incidentId,
@@ -86,14 +121,20 @@ wss.on("connection", (socket) => {
           socket.send(
             JSON.stringify({
               event: "error",
-              message: "location.ping requires incidentId, lat, and lng",
+              message:
+                "location.ping requires incidentId, lat, and lng",
             })
           );
           return;
         }
 
-        const seq = typeof sequenceNum === "number" ? sequenceNum : 1;
-        const ts = typeof capturedAt === "string" ? capturedAt : new Date().toISOString();
+        const seq =
+          typeof sequenceNum === "number" ? sequenceNum : 1;
+
+        const ts =
+          typeof capturedAt === "string"
+            ? capturedAt
+            : new Date().toISOString();
 
         await pool.query(
           `
@@ -131,8 +172,12 @@ wss.on("connection", (socket) => {
           ]
         );
 
+        // Publish latest location to Redis
         try {
-          if (redis.status === "wait") await redis.connect();
+          if (redis.status === "wait") {
+            await redis.connect();
+          }
+
           await redis.publish(
             `incident:${incidentId}:locations`,
             JSON.stringify({
@@ -148,7 +193,7 @@ wss.on("connection", (socket) => {
             })
           );
         } catch {
-          // Non-fatal if pub/sub publish hiccups while DB point is saved
+          // Non-fatal: location has already been saved in PostgreSQL
         }
 
         socket.send(
@@ -161,11 +206,30 @@ wss.on("connection", (socket) => {
         );
       }
     } catch {
-      socket.send(JSON.stringify({ event: "error", message: "Invalid JSON frame" }));
+      socket.send(
+        JSON.stringify({
+          event: "error",
+          message: "Invalid JSON frame",
+        })
+      );
     }
   });
 });
 
+// Start API
 server.listen(port, () => {
   console.log(`ReskueMe API listening on port ${port}`);
+  console.log("WebSocket server available at /ws");
+  console.log("Incident escalation watcher active (2s sweep)");
+});
+
+// Graceful shutdown
+process.on("SIGTERM", () => {
+  clearInterval(escalationWatcher);
+
+  wss.close();
+  server.close();
+
+  redis.quit().catch(() => {});
+  pool.end().catch(() => {});
 });
