@@ -7,17 +7,22 @@ import '../models/incident_models.dart';
 import '../services/incident_api_service.dart';
 import '../services/location_ws_service.dart';
 import '../theme/reskue_theme.dart';
-import '../widgets/hold_sos_button.dart';
+import '../widgets/hold_sos_button.dart' hide Drawer;
 import '../widgets/reskue_wordmark.dart';
+import 'auth_flow_screens.dart';
 
 class SosHomeScreen extends StatefulWidget {
   final bool isDark;
   final VoidCallback onToggleDark;
+  final SessionAccount account;
+  final VoidCallback onSignOut;
 
   const SosHomeScreen({
     super.key,
     required this.isDark,
     required this.onToggleDark,
+    required this.account,
+    required this.onSignOut,
   });
 
   @override
@@ -28,7 +33,7 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
   final IncidentApiService _api = IncidentApiService();
   final LocationWsService _ws = LocationWsService();
 
-  bool _subscribed = true;
+  late bool _hasLiveProtection;
   bool _sending = false;
   bool _weakGps = false;
   CreatedIncident? _activeIncident;
@@ -46,6 +51,7 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
   @override
   void initState() {
     super.initState();
+    _hasLiveProtection = widget.account.hasLiveProtection;
     _ws.connect();
     _wsSub = _ws.events.listen(_handleWsEvent);
     _refreshCurrentPosition(silent: true);
@@ -72,7 +78,8 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
       if (!mounted) return;
       setState(() {
         _incidentStatus = 'ESCALATED_NO_RESPONSE';
-        _statusDetail = 'No answer within response window. Escalated for priority follow-up.';
+        _statusDetail =
+            'No answer within response window. Escalated for priority follow-up.';
       });
     } else if (type == 'incident.updated') {
       final nextStatus = event['status'] as String?;
@@ -89,8 +96,9 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
     }
   }
 
-  String get _activeUserId =>
-      _subscribed ? AppConfig.subscribedB2cUserId : AppConfig.unsubscribedB2cUserId;
+  String get _activeUserId => _hasLiveProtection
+      ? AppConfig.subscribedB2cUserId
+      : AppConfig.unsubscribedB2cUserId;
 
   Future<void> _refreshCurrentPosition({bool silent = false}) async {
     try {
@@ -238,7 +246,10 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
                   const SizedBox(height: 6),
                   const Text(
                     'Enter the last 4 digits of your ID if required for verification.',
-                    style: TextStyle(fontSize: 13, color: ReskueColors.textSecondaryLight),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: ReskueColors.textSecondaryLight,
+                    ),
                   ),
                   const SizedBox(height: 14),
                   TextField(
@@ -298,11 +309,14 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
                               });
                             }
                           },
-                    child: Text(submitting ? 'Cancelling...' : 'Confirm false alarm'),
+                    child: Text(
+                      submitting ? 'Cancelling...' : 'Confirm false alarm',
+                    ),
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    onPressed: submitting ? null : () => Navigator.of(ctx).pop(false),
+                    onPressed:
+                        submitting ? null : () => Navigator.of(ctx).pop(false),
                     child: const Text('Keep alert active'),
                   ),
                 ],
@@ -363,13 +377,109 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
     );
   }
 
+  void _showAccountInfoDialog(String title, String bodyText) {
+    showDialog<void>(
+      context: context,
+      builder: (BuildContext ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(bodyText),
+        actions: <Widget>[
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isAlertActive = _activeIncident != null &&
         _incidentStatus != 'FALSE_ALARM' &&
         _incidentStatus != 'RESOLVED';
 
+    final coverageLabel = isAlertActive
+        ? (_incidentStatus ?? 'ACTIVE')
+        : (_hasLiveProtection
+            ? (widget.account.isOrganizationUser
+                ? 'Live SOS active · ${widget.account.organizationName}'
+                : 'Live SOS active · Plan enabled')
+            : 'Free mode · 1 Test SOS / mo');
+
     return Scaffold(
+      drawer: Drawer(
+        child: SafeArea(
+          child: Column(
+            children: <Widget>[
+              ListTile(
+                leading: const CircleAvatar(
+                  backgroundColor: ReskueColors.alertTint,
+                  child: Icon(
+                    Icons.person_outline,
+                    color: ReskueColors.alertMaroon,
+                  ),
+                ),
+                title: Text(
+                  widget.account.fullName,
+                  style: const TextStyle(fontWeight: FontWeight.w800),
+                ),
+                subtitle: Text(
+                  widget.account.organizationName ?? widget.account.phoneE164,
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Profile'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _showAccountInfoDialog(
+                    'Profile',
+                    'Name: ${widget.account.fullName}\n'
+                    'Phone: ${widget.account.phoneE164}\n'
+                    'Account: ${widget.account.organizationName ?? "Individual"}',
+                  );
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.verified_user_outlined),
+                title: const Text('Protection & Plan'),
+                subtitle: Text(
+                  _hasLiveProtection
+                      ? 'Live response dispatch enabled'
+                      : 'Free tier (Test SOS only)',
+                ),
+                trailing: Switch(
+                  value: _hasLiveProtection,
+                  onChanged: isAlertActive
+                      ? null
+                      : (bool val) => setState(() => _hasLiveProtection = val),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.phone_in_talk_outlined),
+                title: const Text('Emergency numbers'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _showEmergencyNumbersSheet();
+                },
+              ),
+              const Spacer(),
+              const Divider(),
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Sign out'),
+                onTap: () {
+                  Navigator.of(context).pop();
+                  _pingTimer?.cancel();
+                  widget.onSignOut();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
       appBar: AppBar(
         title: const ReskueWordmark(),
         actions: <Widget>[
@@ -381,173 +491,163 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
           IconButton(
             tooltip: 'Toggle night mode',
             icon: Icon(
-              widget.isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+              widget.isDark
+                  ? Icons.light_mode_outlined
+                  : Icons.dark_mode_outlined,
             ),
             onPressed: widget.onToggleDark,
-          ),
-          TextButton(
-            onPressed: isAlertActive
-                ? null
-                : () => setState(() {
-                      _subscribed = !_subscribed;
-                      _statusDetail = null;
-                    }),
-            child: Text(_subscribed ? 'Subscribed' : 'Free'),
           ),
         ],
       ),
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 24),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: <Widget>[
-              Column(
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
                 children: <Widget>[
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                  Flexible(
+                    child: _StatusBadge(
+                      label: coverageLabel,
+                      tone: isAlertActive
+                          ? _BadgeTone.alert
+                          : (_hasLiveProtection
+                              ? _BadgeTone.ok
+                              : _BadgeTone.muted),
+                      icon: isAlertActive
+                          ? Icons.emergency_share_outlined
+                          : (_hasLiveProtection
+                              ? Icons.shield_outlined
+                              : Icons.lock_outline),
+                    ),
+                  ),
+                  if (_weakGps) ...<Widget>[
+                    const SizedBox(width: 8),
+                    const _StatusBadge(
+                      label: 'Weak GPS',
+                      tone: _BadgeTone.pending,
+                      icon: Icons.location_searching,
+                    ),
+                  ],
+                ],
+              ),
+              if (isAlertActive) ...<Widget>[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).cardColor,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: ReskueColors.lineLight),
+                  ),
+                  child: Row(
                     children: <Widget>[
-                      _StatusBadge(
-                        label: isAlertActive
-                            ? (_incidentStatus ?? 'ACTIVE')
-                            : (_subscribed ? 'Covered' : 'Free · 1 Test SOS / mo'),
-                        tone: isAlertActive
-                            ? _BadgeTone.alert
-                            : (_subscribed ? _BadgeTone.ok : _BadgeTone.muted),
-                        icon: isAlertActive
-                            ? Icons.emergency_share_outlined
-                            : (_subscribed
-                                ? Icons.verified_user_outlined
-                                : Icons.lock_outline),
+                      const Icon(
+                        Icons.gps_fixed,
+                        color: ReskueColors.alertMaroon,
+                        size: 20,
                       ),
-                      if (_weakGps) ...<Widget>[
-                        const SizedBox(width: 8),
-                        const _StatusBadge(
-                          label: 'Weak GPS',
-                          tone: _BadgeTone.pending,
-                          icon: Icons.location_searching,
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Live tracking · $_pingsSent pings sent '
+                          '(${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)})',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ],
+                      ),
                     ],
                   ),
-                  if (isAlertActive) ...<Widget>[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: ReskueColors.lineLight),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          const Icon(
-                            Icons.gps_fixed,
-                            color: ReskueColors.alertMaroon,
-                            size: 20,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Live tracking active · $_pingsSent location updates sent '
-                              '(${_lat.toStringAsFixed(4)}, ${_lng.toStringAsFixed(4)})',
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (_statusDetail != null) ...<Widget>[
-                    const SizedBox(height: 12),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isAlertActive
-                            ? ReskueColors.pendingTint
-                            : ReskueColors.alertTint,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: <Widget>[
-                          Icon(
-                            isAlertActive
-                                ? Icons.info_outline
-                                : Icons.warning_amber_rounded,
-                            size: 18,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              _statusDetail!,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-              Column(
-                children: <Widget>[
-                  if (_sending)
-                    const Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: <Widget>[
-                          SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Sending alert...',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  HoldSosButton(
-                    locked: !_subscribed || isAlertActive,
-                    onTriggered: () => _triggerIncident('LIVE_SOS'),
-                    onLockedTap: () {
-                      setState(() {
-                        _statusDetail = isAlertActive
-                            ? 'An alert is already active.'
-                            : 'Live SOS requires an active plan. Use Test SOS or view emergency numbers.';
-                      });
-                    },
+                ),
+              ],
+              if (_statusDetail != null) ...<Widget>[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: isAlertActive
+                        ? ReskueColors.pendingTint
+                        : ReskueColors.alertTint,
+                    borderRadius: BorderRadius.circular(14),
                   ),
-                ],
+                  child: Row(
+                    children: <Widget>[
+                      Icon(
+                        isAlertActive
+                            ? Icons.info_outline
+                            : Icons.warning_amber_rounded,
+                        size: 18,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _statusDetail!,
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              // Extra top spacer pushes the SOS button slightly lower on the screen
+              const Spacer(flex: 3),
+              if (_sending)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 14),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: <Widget>[
+                      SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                      SizedBox(width: 8),
+                      Text(
+                        'Sending alert...',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ),
+                ),
+              HoldSosButton(
+                locked: !_hasLiveProtection || isAlertActive,
+                onTriggered: () => _triggerIncident('LIVE_SOS'),
+                onLockedTap: () {
+                  setState(() {
+                    _statusDetail = isAlertActive
+                        ? 'An alert is already active.'
+                        : 'Live SOS is locked in Free mode. Run Test SOS or enable protection in the menu.';
+                  });
+                },
               ),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  if (isAlertActive)
-                    OutlinedButton.icon(
-                      onPressed: _openFalseAlarmDialog,
-                      icon: const Icon(Icons.cancel_outlined),
-                      label: const Text("I'm safe · Cancel alert"),
-                    )
-                  else if (!_subscribed)
-                    ElevatedButton.icon(
-                      onPressed: () => _triggerIncident('TEST_SOS'),
-                      icon: const Icon(Icons.health_and_safety_outlined),
-                      label: const Text('Run monthly Test SOS'),
-                    ),
-                ],
-              ),
+              const Spacer(flex: 2),
+              if (isAlertActive)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: _openFalseAlarmDialog,
+                    icon: const Icon(Icons.cancel_outlined),
+                    label: const Text("I'm safe · Cancel alert"),
+                  ),
+                )
+              else if (!_hasLiveProtection)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => _triggerIncident('TEST_SOS'),
+                    icon: const Icon(Icons.health_and_safety_outlined),
+                    label: const Text('Run monthly Test SOS'),
+                  ),
+                ),
             ],
           ),
         ),
@@ -599,12 +699,15 @@ class _StatusBadge extends StatelessWidget {
         children: <Widget>[
           Icon(icon, size: 15, color: fg),
           const SizedBox(width: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: fg,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              label,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: fg,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

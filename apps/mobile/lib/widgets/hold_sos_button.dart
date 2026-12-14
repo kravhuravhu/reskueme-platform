@@ -29,7 +29,7 @@ class _HoldSosButtonState extends State<HoldSosButton>
     _controller = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1500),
-    )..addStatusListener((status) {
+    )..addStatusListener((AnimationStatus status) {
         if (status == AnimationStatus.completed) {
           _controller.reset();
           widget.onTriggered();
@@ -59,95 +59,108 @@ class _HoldSosButtonState extends State<HoldSosButton>
 
   @override
   Widget build(BuildContext context) {
-    final button = SizedBox(
-      width: 154,
-      height: 154,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, _) {
-              return SizedBox(
-                width: 154,
-                height: 154,
-                child: CircularProgressIndicator(
-                  value: _controller.value > 0 ? _controller.value : null,
-                  strokeWidth: 3.5,
-                  backgroundColor: ReskueColors.lineLight,
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    _controller.value > 0
-                        ? ReskueColors.alertMaroon
-                        : ReskueColors.alertMaroon.withValues(alpha: 0.2),
-                  ),
-                ),
-              );
-            },
-          ),
-          Container(
-            width: 132,
-            height: 132,
-            decoration: const BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(
-                center: Alignment(-0.35, -0.35),
-                radius: 0.9,
-                colors: [
-                  Color(0xFF9A2A34),
-                  ReskueColors.alertMaroon,
-                  ReskueColors.alertPressed,
-                ],
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: Color(0x4D7A1B24),
-                  blurRadius: 24,
-                  offset: Offset(0, 12),
-                ),
-              ],
-            ),
-            alignment: Alignment.center,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'HELP',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                  ),
-                ),
-                Text(
-                  widget.isTest ? 'Test' : 'Hold 1.5 s',
-                  style: const TextStyle(
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 11,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (widget.locked)
-            Container(
-              width: 132,
-              height: 132,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: Colors.white.withValues(alpha: 0.55),
-              ),
-              child: const Icon(Icons.lock_outline, size: 30, color: ReskueColors.textLight),
-            ),
-        ],
-      ),
-    );
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Listener(
       onPointerDown: _onPointerDown,
       onPointerUp: _onPointerUp,
       onPointerCancel: (_) => _controller.reset(),
-      child: button,
+      child: SizedBox(
+        width: 196,
+        height: 196,
+        child: Stack(
+          alignment: Alignment.center,
+          children: <Widget>[
+            SizedBox(
+              width: 196,
+              height: 196,
+              child: AnimatedBuilder(
+                animation: _controller,
+                builder: (BuildContext context, Widget? _) {
+                  return CircularProgressIndicator(
+                    value: _controller.value > 0 ? _controller.value : null,
+                    strokeWidth: 4,
+                    backgroundColor: isDark
+                        ? ReskueColors.lineDark
+                        : ReskueColors.lineLight,
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      _controller.value > 0
+                          ? (isDark
+                              ? ReskueColors.alertDark
+                              : ReskueColors.alertMaroon)
+                          : (isDark
+                              ? ReskueColors.alertDark.withValues(alpha: 0.25)
+                              : ReskueColors.alertMaroon.withValues(alpha: 0.2)),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Container(
+              width: 168,
+              height: 168,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  center: const Alignment(-0.35, -0.35),
+                  radius: 0.92,
+                  colors: <Color>[
+                    const Color(0xFF9A2A34),
+                    isDark ? ReskueColors.alertDark : ReskueColors.alertMaroon,
+                    ReskueColors.alertPressed,
+                  ],
+                ),
+                boxShadow: const <BoxShadow>[
+                  BoxShadow(
+                    color: Color(0x4D7A1B24),
+                    blurRadius: 26,
+                    offset: Offset(0, 12),
+                  ),
+                ],
+              ),
+              alignment: Alignment.center,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  const Text(
+                    'HELP',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 22,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    widget.isTest ? 'Test SOS' : 'Hold 1.5 s',
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.locked)
+              Container(
+                width: 168,
+                height: 168,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: (isDark ? Colors.black : Colors.white)
+                      .withValues(alpha: 0.52),
+                ),
+                child: Icon(
+                  Icons.lock_outline,
+                  size: 34,
+                  color: isDark ? ReskueColors.textDark : ReskueColors.textLight,
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
