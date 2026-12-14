@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'screens/auth_flow_screens.dart';
 import 'screens/sos_home_screen.dart';
 import 'theme/reskue_theme.dart';
 
@@ -16,6 +17,7 @@ class ReskueMeApp extends StatefulWidget {
 
 class _ReskueMeAppState extends State<ReskueMeApp> {
   bool _isDark = false;
+  SessionAccount? _account;
 
   void _toggleDark() {
     setState(() {
@@ -31,10 +33,22 @@ class _ReskueMeAppState extends State<ReskueMeApp> {
       theme: buildReskueTheme(dark: false),
       darkTheme: buildReskueTheme(dark: true),
       themeMode: _isDark ? ThemeMode.dark : ThemeMode.light,
-      home: SosHomeScreen(
-        isDark: _isDark,
-        onToggleDark: _toggleDark,
-      ),
+      home: _account == null
+          ? SplashAndLandingScreen(
+              isDark: _isDark,
+              onToggleDark: _toggleDark,
+              onAuthenticated: (SessionAccount acc) {
+                setState(() => _account = acc);
+              },
+            )
+          : SosHomeScreen(
+              isDark: _isDark,
+              onToggleDark: _toggleDark,
+              account: _account!,
+              onSignOut: () {
+                setState(() => _account = null);
+              },
+            ),
     );
   }
 }
