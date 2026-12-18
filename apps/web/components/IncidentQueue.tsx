@@ -62,7 +62,10 @@ function IncidentQueue({
                   ? "incident-card selected"
                   : "incident-card"
               }
-              onClick={() => onSelectIncident(incident.incidentId)}
+              onClick={() => {
+		      console.log("INCIDENT CARD CLICKED:", incident.incidentId);
+		      onSelectIncident(incident.incidentId);
+	      }}
             >
               <div className="queue-card-heading">
                 <h3>{incident.userFullName}</h3>

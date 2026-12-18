@@ -241,12 +241,21 @@
   border-radius: 9px;
   padding: 14px;
   transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+  pointer-events: auto;
+  position: relative;
 }
 
-.incident-card:hover,
-.incident-card.selected {
+.incident-card:hover {
   border-color: #7a1b24;
-  background: #fff8f8;
+  background: #fffafa;
+  cursor: pointer;
+}
+
+.incident-card.selected {
+  border: 2px solid #7a1b24;
+  background: #fff1f2;
+  box-shadow: 0 3px 12px rgba(122, 27, 36, 0.12);
 }
 
 .incident-card h3 {
