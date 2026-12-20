@@ -53,9 +53,7 @@ class IncidentApiService {
     String? nationalIdLast4,
     String? notes,
   }) async {
-    final payload = <String, dynamic>{
-      'actorRole': actorRole,
-    };
+    final payload = <String, dynamic>{'actorRole': actorRole};
     if (nationalIdLast4 != null && nationalIdLast4.isNotEmpty) {
       payload['nationalIdLast4'] = nationalIdLast4;
     }

@@ -43,7 +43,9 @@ class CreatedIncident {
       status: json['status'] as String,
       callMode: json['callMode'] as String,
       matchedPartner: json['matchedPartner'] != null
-          ? MatchedPartner.fromJson(json['matchedPartner'] as Map<String, dynamic>)
+          ? MatchedPartner.fromJson(
+              json['matchedPartner'] as Map<String, dynamic>,
+            )
           : null,
     );
   }

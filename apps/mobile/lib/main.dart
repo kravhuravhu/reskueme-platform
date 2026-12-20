@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'screens/auth_flow_screens.dart';
-import 'screens/sos_home_screen.dart';
+import 'screens/reskue_experience_screen.dart';
 import 'theme/reskue_theme.dart';
 
 void main() {
@@ -41,7 +41,7 @@ class _ReskueMeAppState extends State<ReskueMeApp> {
                 setState(() => _account = acc);
               },
             )
-          : SosHomeScreen(
+          : ReskueExperienceScreen(
               isDark: _isDark,
               onToggleDark: _toggleDark,
               account: _account!,
