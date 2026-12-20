@@ -28,6 +28,18 @@ class ReskueColors {
 
   static const alertTint = Color(0x1A7A1B24);
   static const mutedTint = Color(0x1F5F6B7A);
+
+  // Compatibility aliases used by the HTML-aligned mobile experience.
+  static const Color sentGreen = success;
+  static const Color pendingAmber = pending;
+  static const Color bgAppLight = bgLight;
+  static const Color bgAppDark = bgDark;
+  static const Color textPrimaryLight = textLight;
+  static const Color borderSubtleLight = lineLight;
+  static const Color borderSubtleDark = lineDark;
+  static const Color tintPending = pendingTint;
+  static const Color tintProgress = successTint;
+  static const Color tintClosed = mutedTint;
 }
 
 ThemeData buildReskueTheme({required bool dark}) {

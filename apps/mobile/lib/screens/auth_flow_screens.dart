@@ -19,6 +19,8 @@ class SessionAccount {
 
   bool get isOrganizationUser =>
       organizationName != null && organizationName!.isNotEmpty;
+
+  bool get hasLiveSos => hasLiveProtection;
 }
 
 class SplashAndLandingScreen extends StatefulWidget {
@@ -148,9 +150,11 @@ class IndividualRegisterScreen extends StatefulWidget {
 
 class _IndividualRegisterScreenState extends State<IndividualRegisterScreen> {
   final TextEditingController _nameController = TextEditingController();
-  final TextEditingController _phoneController =
-      TextEditingController(text: '+27 ');
-  final TextEditingController _trustedContactController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController(
+    text: '+27 ',
+  );
+  final TextEditingController _trustedContactController =
+      TextEditingController();
   bool _acceptedConsent = true;
   bool _activatePlan = true;
   String? _errorText;
@@ -176,7 +180,8 @@ class _IndividualRegisterScreenState extends State<IndividualRegisterScreen> {
     }
     if (!_acceptedConsent) {
       setState(
-        () => _errorText = 'Please accept location & emergency terms to continue.',
+        () => _errorText =
+            'Please accept location & emergency terms to continue.',
       );
       return;
     }
@@ -287,7 +292,8 @@ class OrganizationLoginScreen extends StatefulWidget {
   const OrganizationLoginScreen({super.key});
 
   @override
-  State<OrganizationLoginScreen> createState() => _OrganizationLoginScreenState();
+  State<OrganizationLoginScreen> createState() =>
+      _OrganizationLoginScreenState();
 }
 
 class _OrganizationLoginScreenState extends State<OrganizationLoginScreen> {

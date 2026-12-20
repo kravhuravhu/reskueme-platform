@@ -63,11 +63,7 @@ class _ReskueMarkPainter extends CustomPainter {
       }
     }
 
-    canvas.drawCircle(
-      center,
-      minSide * 0.10,
-      Paint()..color = centerColor,
-    );
+    canvas.drawCircle(center, minSide * 0.10, Paint()..color = centerColor);
   }
 
   @override

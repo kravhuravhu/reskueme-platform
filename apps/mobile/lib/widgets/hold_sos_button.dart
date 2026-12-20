@@ -4,6 +4,7 @@ import '../theme/reskue_theme.dart';
 class HoldSosButton extends StatefulWidget {
   final bool locked;
   final bool isTest;
+  final String? subtitle;
   final VoidCallback onTriggered;
   final VoidCallback? onLockedTap;
 
@@ -12,6 +13,7 @@ class HoldSosButton extends StatefulWidget {
     required this.locked,
     required this.onTriggered,
     this.isTest = false,
+    this.subtitle,
     this.onLockedTap,
   });
 
@@ -26,15 +28,16 @@ class _HoldSosButtonState extends State<HoldSosButton>
   @override
   void initState() {
     super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1500),
-    )..addStatusListener((AnimationStatus status) {
-        if (status == AnimationStatus.completed) {
-          _controller.reset();
-          widget.onTriggered();
-        }
-      });
+    _controller =
+        AnimationController(
+          vsync: this,
+          duration: const Duration(milliseconds: 1500),
+        )..addStatusListener((AnimationStatus status) {
+          if (status == AnimationStatus.completed) {
+            _controller.reset();
+            widget.onTriggered();
+          }
+        });
   }
 
   @override
@@ -86,11 +89,13 @@ class _HoldSosButtonState extends State<HoldSosButton>
                     valueColor: AlwaysStoppedAnimation<Color>(
                       _controller.value > 0
                           ? (isDark
-                              ? ReskueColors.alertDark
-                              : ReskueColors.alertMaroon)
+                                ? ReskueColors.alertDark
+                                : ReskueColors.alertMaroon)
                           : (isDark
-                              ? ReskueColors.alertDark.withValues(alpha: 0.25)
-                              : ReskueColors.alertMaroon.withValues(alpha: 0.2)),
+                                ? ReskueColors.alertDark.withValues(alpha: 0.25)
+                                : ReskueColors.alertMaroon.withValues(
+                                    alpha: 0.2,
+                                  )),
                     ),
                   );
                 },
@@ -149,13 +154,16 @@ class _HoldSosButtonState extends State<HoldSosButton>
                 height: 168,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: (isDark ? Colors.black : Colors.white)
-                      .withValues(alpha: 0.52),
+                  color: (isDark ? Colors.black : Colors.white).withValues(
+                    alpha: 0.52,
+                  ),
                 ),
                 child: Icon(
                   Icons.lock_outline,
                   size: 34,
-                  color: isDark ? ReskueColors.textDark : ReskueColors.textLight,
+                  color: isDark
+                      ? ReskueColors.textDark
+                      : ReskueColors.textLight,
                 ),
               ),
           ],

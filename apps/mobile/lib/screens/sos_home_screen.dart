@@ -7,7 +7,7 @@ import '../models/incident_models.dart';
 import '../services/incident_api_service.dart';
 import '../services/location_ws_service.dart';
 import '../theme/reskue_theme.dart';
-import '../widgets/hold_sos_button.dart' hide Drawer;
+import '../widgets/hold_sos_button.dart';
 import '../widgets/reskue_wordmark.dart';
 import 'auth_flow_screens.dart';
 
@@ -70,7 +70,8 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
     final event = Map<String, dynamic>.from(rawEvent);
     final type = event['event'] as String?;
     final eventIncidentId = event['incidentId'] as String?;
-    if (_activeIncident == null || eventIncidentId != _activeIncident!.incidentId) {
+    if (_activeIncident == null ||
+        eventIncidentId != _activeIncident!.incidentId) {
       return;
     }
 
@@ -315,8 +316,9 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
                   ),
                   const SizedBox(height: 8),
                   OutlinedButton(
-                    onPressed:
-                        submitting ? null : () => Navigator.of(ctx).pop(false),
+                    onPressed: submitting
+                        ? null
+                        : () => Navigator.of(ctx).pop(false),
                     child: const Text('Keep alert active'),
                   ),
                 ],
@@ -395,17 +397,18 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isAlertActive = _activeIncident != null &&
+    final isAlertActive =
+        _activeIncident != null &&
         _incidentStatus != 'FALSE_ALARM' &&
         _incidentStatus != 'RESOLVED';
 
     final coverageLabel = isAlertActive
         ? (_incidentStatus ?? 'ACTIVE')
         : (_hasLiveProtection
-            ? (widget.account.isOrganizationUser
-                ? 'Live SOS active · ${widget.account.organizationName}'
-                : 'Live SOS active · Plan enabled')
-            : 'Free mode · 1 Test SOS / mo');
+              ? (widget.account.isOrganizationUser
+                    ? 'Live SOS active · ${widget.account.organizationName}'
+                    : 'Live SOS active · Plan enabled')
+              : 'Free mode · 1 Test SOS / mo');
 
     return Scaffold(
       drawer: Drawer(
@@ -437,8 +440,8 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
                   _showAccountInfoDialog(
                     'Profile',
                     'Name: ${widget.account.fullName}\n'
-                    'Phone: ${widget.account.phoneE164}\n'
-                    'Account: ${widget.account.organizationName ?? "Individual"}',
+                        'Phone: ${widget.account.phoneE164}\n'
+                        'Account: ${widget.account.organizationName ?? "Individual"}',
                   );
                 },
               ),
@@ -513,13 +516,13 @@ class _SosHomeScreenState extends State<SosHomeScreen> {
                       tone: isAlertActive
                           ? _BadgeTone.alert
                           : (_hasLiveProtection
-                              ? _BadgeTone.ok
-                              : _BadgeTone.muted),
+                                ? _BadgeTone.ok
+                                : _BadgeTone.muted),
                       icon: isAlertActive
                           ? Icons.emergency_share_outlined
                           : (_hasLiveProtection
-                              ? Icons.shield_outlined
-                              : Icons.lock_outline),
+                                ? Icons.shield_outlined
+                                : Icons.lock_outline),
                     ),
                   ),
                   if (_weakGps) ...<Widget>[

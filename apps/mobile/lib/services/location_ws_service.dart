@@ -33,10 +33,7 @@ class LocationWsService {
         }
       },
       onError: (Object err) {
-        _eventsController.add({
-          'event': 'ws.error',
-          'message': err.toString(),
-        });
+        _eventsController.add({'event': 'ws.error', 'message': err.toString()});
       },
       onDone: () {
         _eventsController.add({'event': 'ws.closed'});
